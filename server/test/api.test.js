@@ -63,3 +63,34 @@ test('roles, ticket visibility and audit trail', async () => {
   const log = await request(app).get(`${url}/audit`).set(as(sam));
   assert.deepEqual(log.body.map((e) => e.action), ['ticket.created', 'ticket.updated', 'ticket.commented']);
 });
+
+test('a proposal changes nothing until approved, and only once', async () => {
+  const { default: Action } = await import('../src/models/Action.js');
+  const carol = await register('carol');
+  const dev = await register('devan');
+  await User.updateOne({ _id: dev.user.id }, { role: 'agent' });
+  const created = await request(app).post('/api/tickets').set(as(carol))
+    .send({ title: 'Email not syncing', description: 'No new mail since this morning.' });
+  const id = created.body._id;
+  const propose = (from, to) => Action.create({
+    ticket: id, field: 'priority', from, to, display: to, reason: 'test', requestedBy: dev.user.id,
+  });
+  const decide = (who, action, decision) =>
+    request(app).post(`/api/tickets/${id}/actions/${action.id}`).set(as(who)).send({ decision });
+  const priority = async () => (await request(app).get(`/api/tickets/${id}`).set(as(dev))).body.priority;
+
+  const first = await propose('medium', 'high');
+  assert.equal(await priority(), 'medium');
+  assert.equal((await decide(carol, first, 'approve')).status, 403);
+  assert.equal((await decide(dev, first, 'approve')).status, 200);
+  assert.equal(await priority(), 'high');
+  assert.equal((await decide(dev, first, 'approve')).status, 409);
+
+  const outdated = await propose('medium', 'low');
+  assert.equal((await decide(dev, outdated, 'approve')).status, 409);
+  assert.equal(await priority(), 'high');
+
+  const unwanted = await propose('high', 'urgent');
+  assert.equal((await decide(dev, unwanted, 'reject')).status, 200);
+  assert.equal(await priority(), 'high');
+});

@@ -18,6 +18,7 @@ button.quiet { background: none; color: var(--accent); }
 :focus-visible { outline: 2px solid #e0a100; outline-offset: 2px; }
 .muted { color: var(--muted); }
 .error { color: #a4262c; }
+.panel button + button { margin-left: 8px; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; }
 .login { max-width: 340px; margin: 12vh auto; padding: 0 16px; display: grid; gap: 4px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }

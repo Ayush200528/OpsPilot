@@ -8,7 +8,8 @@ Built: sign-up and sign-in, three roles (requester, agent, admin), tickets, comm
 AI triage (needs `GEMINI_API_KEY`) suggests a category and priority, and an agent applies it.
 RAG replies: staff add help articles, and AI drafts a reply from the closest ones for an agent to edit.
 Similarity is computed in the API, which suits a small knowledge base.
-Not built yet: approval-gated actions, admin screen for roles.
+Approval-gated actions: AI proposes priority, status or assignee changes, which apply only after a person approves.
+Not built yet: admin screen for roles.
 
 The backend API test (roles, ticket visibility, audit trail) passes.
 

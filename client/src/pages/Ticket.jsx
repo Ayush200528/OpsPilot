@@ -7,6 +7,12 @@ const describe = (entry) => {
   if (entry.action === 'ticket.created') return 'raised this ticket';
   if (entry.action === 'ticket.commented') return 'added a comment';
   if (entry.action === 'ticket.ai_draft') return 'asked AI to draft a reply';
+  if (entry.action.startsWith('action.')) {
+    const { field, to } = entry.changes;
+    const change = `${field} to ${to}`;
+    if (entry.action === 'action.proposed') return `asked AI, which proposed changing ${change}`;
+    return `${entry.action.slice(7)} the AI proposal to change ${change}`;
+  }
   const fields = Object.entries(entry.changes || {}).map(([key, { to }]) =>
     key === 'assignee' ? 'changed the assignee' : `set ${key} to ${label(to).toLowerCase()}`
   );
@@ -23,6 +29,9 @@ export default function Ticket({ user }) {
   const [reply, setReply] = useState('');
   const [draft, setDraft] = useState(null);
   const [drafting, setDrafting] = useState(false);
+  const [actions, setActions] = useState([]);
+  const [asking, setAsking] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -30,6 +39,7 @@ export default function Ticket({ user }) {
       if (staff) {
         setLog(await api(`/tickets/${id}/audit`));
         setPeople(await api('/users/staff'));
+        setActions(await api(`/tickets/${id}/actions`));
       }
     } catch (err) {
       setError(err.message);
@@ -56,6 +66,26 @@ export default function Ticket({ user }) {
       setReply('');
       setDraft(null);
     }
+  }
+
+  async function propose() {
+    setError('');
+    setNotice('');
+    setAsking(true);
+    try {
+      const result = await api(`/tickets/${id}/actions`, { method: 'POST' });
+      if (!result.length) setNotice('The AI has no changes to propose.');
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  async function decide(action, decision) {
+    // Reload after a failure too, so an out-of-date proposal disappears.
+    if (!(await send(`/tickets/${id}/actions/${action._id}`, 'POST', { decision }))) await load();
   }
 
   async function suggestReply() {
@@ -104,6 +134,21 @@ export default function Ticket({ user }) {
           </section>
         )}
         {error && <p className="error" role="alert">{error}</p>}
+        {staff && (
+          <section>
+            <h2>Proposed changes</h2>
+            {actions.map((a) => (
+              <div className="panel" key={a._id}>
+                <strong>Change {a.field} to {a.display}</strong>
+                <p>{a.reason}</p>
+                <button onClick={() => decide(a, 'approve')}>Approve</button>
+                <button className="quiet" onClick={() => decide(a, 'reject')}>Reject</button>
+              </div>
+            ))}
+            {notice && <p className="muted">{notice}</p>}
+            <button disabled={asking} onClick={propose}>{asking ? 'Asking AI' : 'Ask AI for changes'}</button>
+          </section>
+        )}
         <h2>Conversation</h2>
         {ticket.comments.length === 0 && <p className="muted">No replies yet.</p>}
         {ticket.comments.map((c) => (
