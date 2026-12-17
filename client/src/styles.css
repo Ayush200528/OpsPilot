@@ -47,3 +47,7 @@ button.quiet { background: none; color: var(--accent); }
 .tickets time { white-space: nowrap; }
 header a { text-decoration: none; }
 summary { cursor: pointer; font-weight: 500; }
+.users { list-style: none; padding: 0; background: #fff; border: 1px solid var(--line); }
+.users li { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.users li:last-child { border-bottom: 0; }
+@media (max-width: 720px) { .users li { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }

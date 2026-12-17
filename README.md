@@ -9,7 +9,8 @@ AI triage (needs `GEMINI_API_KEY`) suggests a category and priority, and an agen
 RAG replies: staff add help articles, and AI drafts a reply from the closest ones for an agent to edit.
 Similarity is computed in the API, which suits a small knowledge base.
 Approval-gated actions: AI proposes priority, status or assignee changes, which apply only after a person approves.
-Not built yet: admin screen for roles.
+Admin screen: admins change roles and see recent role changes.
+Not built yet: deployment.
 
 The backend API test (roles, ticket visibility, audit trail) passes.
 

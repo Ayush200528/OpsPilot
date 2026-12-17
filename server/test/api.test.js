@@ -94,3 +94,27 @@ test('a proposal changes nothing until approved, and only once', async () => {
   assert.equal((await decide(dev, unwanted, 'reject')).status, 200);
   assert.equal(await priority(), 'high');
 });
+
+test('only an admin manages roles, and demotion frees assigned tickets', async () => {
+  const root = await register('rootx');
+  const eve = await register('evexx');
+  const fay = await register('fayxx');
+  await User.updateOne({ _id: root.user.id }, { role: 'admin' });
+  const setRole = (who, target, role) =>
+    request(app).patch(`/api/users/${target.user.id}/role`).set(as(who)).send({ role });
+
+  assert.equal((await request(app).get('/api/users').set(as(eve))).status, 403);
+  assert.equal((await setRole(eve, eve, 'admin')).status, 403);
+  assert.equal((await setRole(root, root, 'requester')).status, 400);
+  assert.equal((await setRole(root, eve, 'agent')).status, 200);
+
+  const created = await request(app).post('/api/tickets').set(as(fay))
+    .send({ title: 'Screen flickers', description: 'The external monitor keeps flickering.' });
+  const url = `/api/tickets/${created.body._id}`;
+  await request(app).patch(url).set(as(eve)).send({ assignee: eve.user.id });
+  assert.equal((await setRole(root, eve, 'requester')).status, 200);
+  assert.equal((await request(app).get(url).set(as(root))).body.assignee, null);
+
+  const log = await request(app).get('/api/users/role-changes').set(as(root));
+  assert.equal(log.body[0].target, 'evexx');
+});

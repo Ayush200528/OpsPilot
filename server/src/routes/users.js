@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import User, { ROLES } from '../models/User.js';
+import Ticket from '../models/Ticket.js';
+import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 
@@ -10,6 +12,21 @@ router.use(requireAuth);
 
 router.get('/staff', requireRole('agent', 'admin'), async (req, res) => {
   res.json(await User.find({ role: { $in: ['agent', 'admin'] } }, 'name role'));
+});
+
+router.get('/', requireRole('admin'), async (req, res) => {
+  res.json(await User.find({}, 'name email role').sort({ name: 1 }));
+});
+
+router.get('/role-changes', requireRole('admin'), async (req, res) => {
+  const entries = await AuditLog.find({ action: 'user.role_changed' })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .populate('actor', 'name')
+    .lean();
+  const users = await User.find({ _id: { $in: entries.map((e) => e.changes.user) } }, 'name').lean();
+  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  res.json(entries.map((e) => ({ ...e, target: names.get(e.changes.user) || 'a removed user' })));
 });
 
 router.patch('/:id/role', requireRole('admin'), async (req, res) => {
@@ -21,6 +38,15 @@ router.patch('/:id/role', requireRole('admin'), async (req, res) => {
   user.role = role;
   await user.save();
   await audit(req.user._id, 'user.role_changed', undefined, { user: user.id, from, to: role });
+
+  // A requester cannot work tickets, so hand their unfinished ones back to the queue.
+  if (role === 'requester' && from !== 'requester') {
+    const theirs = await Ticket.find({ assignee: user._id, status: { $in: ['open', 'in_progress'] } }, '_id');
+    for (const { _id } of theirs) {
+      await Ticket.updateOne({ _id }, { assignee: null });
+      await audit(req.user._id, 'ticket.updated', _id, { assignee: { from: user.id, to: null } });
+    }
+  }
   res.json({ id: user.id, role });
 });
 
