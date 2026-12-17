@@ -62,10 +62,12 @@ router.post('/:actionId', async (req, res) => {
   if (!action) return res.status(409).json({ error: 'This proposal is no longer waiting for a decision' });
 
   if (decision === 'approve') {
+    const finishes = action.field === 'status' && ['resolved', 'closed'].includes(action.to);
     const stillStaff =
       action.field !== 'assignee' || (await User.exists({ _id: action.to, role: { $in: ['agent', 'admin'] } }));
     // Apply only if the ticket still has the value the AI saw.
     const result =
+      !finishes &&
       stillStaff &&
       (await Ticket.updateOne({ _id: req.ticket._id, [action.field]: action.from }, { [action.field]: action.to }));
     if (!result?.matchedCount) {

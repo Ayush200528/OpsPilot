@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { generateJson } from './gemini.js';
-import { PRIORITIES, STATUSES } from '../models/Ticket.js';
+import { PRIORITIES } from '../models/Ticket.js';
+
+// Resolving and closing need the requester's code, so the AI cannot propose them.
+const STATUSES = ['open', 'in_progress'];
 
 const shape = z.object({
   actions: z.array(z.object({ field: z.string(), value: z.string(), reason: z.string().min(1).max(300) })).max(10),

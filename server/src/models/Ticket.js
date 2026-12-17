@@ -21,6 +21,9 @@ const ticketSchema = new mongoose.Schema(
     requester: { ...userRef, required: true },
     assignee: { ...userRef, default: null },
     comments: [commentSchema],
+    // Shown only to the requester, who gives it to the agent once the problem is fixed.
+    resolutionCode: { type: String, select: false },
+    codeAttempts: { type: Number, select: false },
     // Staff-only AI suggestion; a person decides whether to apply it.
     suggestion: {
       type: { category: String, priority: String, reason: String },

@@ -10,6 +10,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { suggestTriage } from '../services/triage.js';
 import { draftReply } from '../services/rag.js';
+import { DONE, ensureCode, checkCode } from '../services/resolution.js';
 import Article from '../models/Article.js';
 
 const router = Router();
@@ -32,11 +33,20 @@ async function findVisible(req, res) {
 const populate = (query) =>
   query.populate('requester assignee comments.author', 'name role');
 
-// Staff also receive the AI suggestion; requesters never do.
-const detail = (id, user) => {
-  const query = populate(Ticket.findById(id));
-  return user.role === 'requester' ? query : query.select('+suggestion');
-};
+// Staff also receive the AI suggestion. Only the requester receives the resolution code.
+async function detail(id, user) {
+  let query = populate(Ticket.findById(id).select('+resolutionCode'));
+  if (user.role !== 'requester') query = query.select('+suggestion');
+  let ticket = await query;
+  const isRequester = String(ticket.requester?._id) === user.id;
+  if (isRequester && !DONE.includes(ticket.status) && !ticket.resolutionCode) {
+    await ensureCode(id);
+    return detail(id, user);
+  }
+  const result = ticket.toJSON();
+  if (!isRequester || DONE.includes(result.status)) delete result.resolutionCode;
+  return result;
+}
 
 router.get('/', async (req, res) => {
   const filter = z
@@ -75,10 +85,13 @@ router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
       priority: z.enum(PRIORITIES),
       category: z.enum(CATEGORIES),
       assignee: objectId.nullable(),
+      code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
     })
     .partial()
     .strict()
     .parse(req.body);
+  const { code } = data;
+  delete data.code;
 
   const ticket = await findVisible(req, res);
   if (!ticket) return;
@@ -86,6 +99,21 @@ router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
   if (data.assignee) {
     const staff = await User.exists({ _id: data.assignee, role: { $in: ['agent', 'admin'] } });
     if (!staff) return res.status(400).json({ error: 'Assignee must be an agent or admin' });
+  }
+
+  // Finishing a ticket needs the requester's code. An admin may override, and that is logged.
+  let confirmation;
+  if (DONE.includes(data.status) && !DONE.includes(ticket.status)) {
+    if (code) {
+      if (!(await checkCode(ticket._id, code))) {
+        return res.status(400).json({ error: 'That code is not right. Ask the requester to check their ticket.' });
+      }
+      confirmation = 'requester code';
+    } else if (req.user.role === 'admin') {
+      confirmation = 'admin override';
+    } else {
+      return res.status(400).json({ error: "Enter the requester's code to finish this ticket" });
+    }
   }
 
   const changes = {};
@@ -96,6 +124,11 @@ router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
   if (Object.keys(changes).length) {
     ticket.set(data);
     await ticket.save();
+    // A used code is discarded, so a reopened ticket gets a new one.
+    if (confirmation) {
+      changes.confirmation = { to: confirmation };
+      await Ticket.updateOne({ _id: ticket._id }, { $unset: { resolutionCode: 1, codeAttempts: 1 } });
+    }
     await audit(req.user._id, 'ticket.updated', ticket._id, changes);
   }
   res.json(await detail(ticket._id, req.user));

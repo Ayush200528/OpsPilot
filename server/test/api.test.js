@@ -118,3 +118,23 @@ test('only an admin manages roles, and demotion frees assigned tickets', async (
   const log = await request(app).get('/api/users/role-changes').set(as(root));
   assert.equal(log.body[0].target, 'evexx');
 });
+
+test('an agent needs the requester code to resolve a ticket', async () => {
+  const gil = await register('gilxx');
+  const hana = await register('hanax');
+  await User.updateOne({ _id: hana.user.id }, { role: 'agent' });
+  const created = await request(app).post('/api/tickets').set(as(gil))
+    .send({ title: 'Keyboard not typing', description: 'Several keys stopped working today.' });
+  const url = `/api/tickets/${created.body._id}`;
+  const { resolutionCode } = created.body;
+  assert.match(resolutionCode, /^\d{6}$/);
+  assert.equal((await request(app).get(url).set(as(hana))).body.resolutionCode, undefined);
+
+  const resolve = (code) => request(app).patch(url).set(as(hana)).send({ status: 'resolved', ...(code && { code }) });
+  const wrong = resolutionCode === '000000' ? '111111' : '000000';
+  assert.equal((await resolve()).status, 400);
+  assert.equal((await resolve(wrong)).status, 400);
+  const done = await resolve(resolutionCode);
+  assert.equal(done.status, 200);
+  assert.equal(done.body.status, 'resolved');
+});
