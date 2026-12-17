@@ -21,6 +21,12 @@ const ticketSchema = new mongoose.Schema(
     requester: { ...userRef, required: true },
     assignee: { ...userRef, default: null },
     comments: [commentSchema],
+    // Staff-only AI suggestion; a person decides whether to apply it.
+    suggestion: {
+      type: { category: String, priority: String, reason: String },
+      select: false,
+      default: undefined,
+    },
   },
   { timestamps: true }
 );

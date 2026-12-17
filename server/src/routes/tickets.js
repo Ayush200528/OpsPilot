@@ -6,6 +6,7 @@ import User from '../models/User.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
+import { suggestTriage } from '../services/triage.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -25,6 +26,12 @@ async function findVisible(req, res) {
 
 const populate = (query) =>
   query.populate('requester assignee comments.author', 'name role');
+
+// Staff also receive the AI suggestion; requesters never do.
+const detail = (id, user) => {
+  const query = populate(Ticket.findById(id));
+  return user.role === 'requester' ? query : query.select('+suggestion');
+};
 
 router.get('/', async (req, res) => {
   const filter = z
@@ -46,12 +53,14 @@ router.post('/', async (req, res) => {
     .parse(req.body);
   const ticket = await Ticket.create({ ...data, requester: req.user._id });
   await audit(req.user._id, 'ticket.created', ticket._id);
-  res.status(201).json(ticket);
+  const suggestion = await suggestTriage(ticket);
+  if (suggestion) await Ticket.updateOne({ _id: ticket._id }, { suggestion });
+  res.status(201).json(await detail(ticket._id, req.user));
 });
 
 router.get('/:id', async (req, res) => {
   const ticket = await findVisible(req, res);
-  if (ticket) res.json(await populate(Ticket.findById(ticket._id)));
+  if (ticket) res.json(await detail(ticket._id, req.user));
 });
 
 router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
@@ -84,7 +93,7 @@ router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
     await ticket.save();
     await audit(req.user._id, 'ticket.updated', ticket._id, changes);
   }
-  res.json(await populate(Ticket.findById(ticket._id)));
+  res.json(await detail(ticket._id, req.user));
 });
 
 router.post('/:id/comments', async (req, res) => {
@@ -94,7 +103,7 @@ router.post('/:id/comments', async (req, res) => {
   ticket.comments.push({ author: req.user._id, body });
   await ticket.save();
   await audit(req.user._id, 'ticket.commented', ticket._id);
-  res.status(201).json(await populate(Ticket.findById(ticket._id)));
+  res.status(201).json(await detail(ticket._id, req.user));
 });
 
 router.get('/:id/audit', requireRole('agent', 'admin'), async (req, res) => {

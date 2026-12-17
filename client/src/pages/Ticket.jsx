@@ -69,6 +69,19 @@ export default function Ticket({ user }) {
         <h1>{ticket.title}</h1>
         <p className="muted">Raised by {ticket.requester?.name} on {when(ticket.createdAt)}</p>
         <p className="body">{ticket.description}</p>
+        {staff && ticket.suggestion && (
+          <section className="panel">
+            <strong>AI suggestion: {ticket.suggestion.priority} priority, {ticket.suggestion.category}</strong>
+            <p>{ticket.suggestion.reason}</p>
+            {(ticket.priority !== ticket.suggestion.priority || ticket.category !== ticket.suggestion.category) ? (
+              <button onClick={() => send(`/tickets/${id}`, 'PATCH', { priority: ticket.suggestion.priority, category: ticket.suggestion.category })}>
+                Apply suggestion
+              </button>
+            ) : (
+              <span className="muted">Matches the ticket</span>
+            )}
+          </section>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         <h2>Conversation</h2>
         {ticket.comments.length === 0 && <p className="muted">No replies yet.</p>}

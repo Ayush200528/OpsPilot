@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 
 process.env.JWT_SECRET ||= 'test-only-secret-not-for-production';
+process.env.GEMINI_API_KEY = ''; // tests never call the real AI
 let memory;
 let app;
 let User;
