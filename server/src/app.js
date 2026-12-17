@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { config } from './config.js';
 import auth from './routes/auth.js';
 import tickets from './routes/tickets.js';
+import articles from './routes/articles.js';
 import users from './routes/users.js';
 
 const app = express();
@@ -16,6 +17,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', auth);
 app.use('/api/tickets', tickets);
 app.use('/api/users', users);
+app.use('/api/articles', articles);
 
 app.use((err, req, res, next) => {
   if (err instanceof ZodError) {

@@ -6,7 +6,9 @@ AI-powered service desk on the MERN stack.
 
 Built: sign-up and sign-in, three roles (requester, agent, admin), tickets, comments, audit log.
 AI triage (needs `GEMINI_API_KEY`) suggests a category and priority, and an agent applies it.
-Not built yet: RAG answers, approval-gated actions, admin screen for roles.
+RAG replies: staff add help articles, and AI drafts a reply from the closest ones for an agent to edit.
+Similarity is computed in the API, which suits a small knowledge base.
+Not built yet: approval-gated actions, admin screen for roles.
 
 The backend API test (roles, ticket visibility, audit trail) passes.
 

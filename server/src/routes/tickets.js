@@ -1,14 +1,19 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { rateLimit } from 'express-rate-limit';
+import { config } from '../config.js';
 import Ticket, { STATUSES, PRIORITIES, CATEGORIES } from '../models/Ticket.js';
 import User from '../models/User.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { suggestTriage } from '../services/triage.js';
+import { draftReply } from '../services/rag.js';
+import Article from '../models/Article.js';
 
 const router = Router();
+const aiLimit = rateLimit({ windowMs: 60 * 1000, limit: 10 });
 router.use(requireAuth);
 
 const objectId = z.string().refine(mongoose.isValidObjectId, 'Invalid id');
@@ -104,6 +109,22 @@ router.post('/:id/comments', async (req, res) => {
   await ticket.save();
   await audit(req.user._id, 'ticket.commented', ticket._id);
   res.status(201).json(await detail(ticket._id, req.user));
+});
+
+router.post('/:id/draft', requireRole('agent', 'admin'), aiLimit, async (req, res) => {
+  const ticket = await findVisible(req, res);
+  if (!ticket) return;
+  if (!config.geminiKey) return res.status(503).json({ error: 'AI drafting needs GEMINI_API_KEY' });
+  const articles = await Article.find().select('+embedding').lean();
+  let draft;
+  try {
+    draft = await draftReply(ticket, articles);
+  } catch (err) {
+    console.warn('AI draft failed:', err.message);
+    return res.status(502).json({ error: 'The AI service did not respond. Try again.' });
+  }
+  await audit(req.user._id, 'ticket.ai_draft', ticket._id, { articles: draft.sources.map((s) => s.title) });
+  res.json(draft);
 });
 
 router.get('/:id/audit', requireRole('agent', 'admin'), async (req, res) => {

@@ -5,6 +5,7 @@ import { getSession, setSession } from './api.js';
 import Login from './pages/Login.jsx';
 import Tickets from './pages/Tickets.jsx';
 import Ticket from './pages/Ticket.jsx';
+import Articles from './pages/Articles.jsx';
 import './styles.css';
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
     <>
       <header>
         <Link to="/" className="brand">OpsPilot</Link>
+        {user.role !== 'requester' && <Link to="/articles">Help articles</Link>}
         <span className="who">{user.name}, {user.role}</span>
         <button className="quiet" onClick={() => signIn(null)}>Sign out</button>
       </header>
@@ -25,6 +27,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Tickets user={user} />} />
           <Route path="/tickets/:id" element={<Ticket user={user} />} />
+          {user.role !== 'requester' && <Route path="/articles" element={<Articles />} />}
           <Route path="*" element={<p>Page not found. <Link to="/">Go to tickets</Link></p>} />
         </Routes>
       </main>

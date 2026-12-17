@@ -6,6 +6,7 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET,
   geminiKey: process.env.GEMINI_API_KEY,
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  geminiEmbedModel: process.env.GEMINI_EMBED_MODEL || 'gemini-embedding-2',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 };
 

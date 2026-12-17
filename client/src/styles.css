@@ -44,3 +44,5 @@ button.quiet { background: none; color: var(--accent); }
   .tickets strong { grid-column: 1 / -1; }
 }
 .tickets time { white-space: nowrap; }
+header a { text-decoration: none; }
+summary { cursor: pointer; font-weight: 500; }

@@ -6,7 +6,8 @@
     "test": "node --test",
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "seed:articles": "node scripts/seed-articles.js"
   },
   "keywords": [],
   "author": "",

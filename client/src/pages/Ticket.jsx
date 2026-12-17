@@ -6,6 +6,7 @@ import { label, when } from '../format.js';
 const describe = (entry) => {
   if (entry.action === 'ticket.created') return 'raised this ticket';
   if (entry.action === 'ticket.commented') return 'added a comment';
+  if (entry.action === 'ticket.ai_draft') return 'asked AI to draft a reply';
   const fields = Object.entries(entry.changes || {}).map(([key, { to }]) =>
     key === 'assignee' ? 'changed the assignee' : `set ${key} to ${label(to).toLowerCase()}`
   );
@@ -19,6 +20,9 @@ export default function Ticket({ user }) {
   const [people, setPeople] = useState([]);
   const [log, setLog] = useState([]);
   const [error, setError] = useState('');
+  const [reply, setReply] = useState('');
+  const [draft, setDraft] = useState(null);
+  const [drafting, setDrafting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -48,9 +52,26 @@ export default function Ticket({ user }) {
 
   async function comment(event) {
     event.preventDefault();
-    const form = event.target;
-    const body = Object.fromEntries(new FormData(form));
-    if (await send(`/tickets/${id}/comments`, 'POST', body)) form.reset();
+    if (await send(`/tickets/${id}/comments`, 'POST', { body: reply })) {
+      setReply('');
+      setDraft(null);
+    }
+  }
+
+  async function suggestReply() {
+    setError('');
+    setDraft(null);
+    setDrafting(true);
+    try {
+      const result = await api(`/tickets/${id}/draft`, { method: 'POST' });
+      setDraft(result);
+      if (result.reply) setReply(result.reply);
+      setLog(await api(`/tickets/${id}/audit`));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDrafting(false);
+    }
   }
 
   if (!ticket) return <p className={error ? 'error' : 'muted'}>{error || 'Loading ticket'}</p>;
@@ -92,8 +113,20 @@ export default function Ticket({ user }) {
           </div>
         ))}
         <form onSubmit={comment}>
-          <label>Reply<textarea name="body" required rows={3} /></label>
+          {draft && (
+            <p className="muted">
+              {draft.reply
+                ? `Drafted from: ${draft.sources.map((s) => s.title).join(', ')}. Check it before sending.`
+                : 'The help articles do not cover this ticket, so no draft was written.'}
+            </p>
+          )}
+          <label>Reply<textarea required rows={draft?.reply ? 8 : 3} maxLength={3000} value={reply} onChange={(e) => setReply(e.target.value)} /></label>
           <button>Send reply</button>
+          {staff && (
+            <button type="button" className="quiet" disabled={drafting} onClick={suggestReply}>
+              {drafting ? 'Drafting' : 'Draft with AI'}
+            </button>
+          )}
         </form>
       </article>
       <aside>
