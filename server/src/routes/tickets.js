@@ -1,0 +1,106 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import mongoose from 'mongoose';
+import Ticket, { STATUSES, PRIORITIES, CATEGORIES } from '../models/Ticket.js';
+import User from '../models/User.js';
+import AuditLog from '../models/AuditLog.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { audit } from '../services/audit.js';
+
+const router = Router();
+router.use(requireAuth);
+
+const objectId = z.string().refine(mongoose.isValidObjectId, 'Invalid id');
+
+// Requesters only ever see their own tickets.
+const scope = (user) => (user.role === 'requester' ? { requester: user._id } : {});
+
+async function findVisible(req, res) {
+  const ticket = mongoose.isValidObjectId(req.params.id)
+    ? await Ticket.findOne({ _id: req.params.id, ...scope(req.user) })
+    : null;
+  if (!ticket) res.status(404).json({ error: 'Ticket not found' });
+  return ticket;
+}
+
+const populate = (query) =>
+  query.populate('requester assignee comments.author', 'name role');
+
+router.get('/', async (req, res) => {
+  const filter = z
+    .object({ status: z.enum(STATUSES).optional(), priority: z.enum(PRIORITIES).optional() })
+    .parse(req.query);
+  const tickets = await populate(
+    Ticket.find({ ...filter, ...scope(req.user) }).sort({ createdAt: -1 }).limit(100)
+  );
+  res.json(tickets);
+});
+
+router.post('/', async (req, res) => {
+  const data = z
+    .object({
+      title: z.string().trim().min(5).max(140),
+      description: z.string().trim().min(10).max(5000),
+      category: z.enum(CATEGORIES).optional(),
+    })
+    .parse(req.body);
+  const ticket = await Ticket.create({ ...data, requester: req.user._id });
+  await audit(req.user._id, 'ticket.created', ticket._id);
+  res.status(201).json(ticket);
+});
+
+router.get('/:id', async (req, res) => {
+  const ticket = await findVisible(req, res);
+  if (ticket) res.json(await populate(Ticket.findById(ticket._id)));
+});
+
+router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
+  const data = z
+    .object({
+      status: z.enum(STATUSES),
+      priority: z.enum(PRIORITIES),
+      category: z.enum(CATEGORIES),
+      assignee: objectId.nullable(),
+    })
+    .partial()
+    .strict()
+    .parse(req.body);
+
+  const ticket = await findVisible(req, res);
+  if (!ticket) return;
+
+  if (data.assignee) {
+    const staff = await User.exists({ _id: data.assignee, role: { $in: ['agent', 'admin'] } });
+    if (!staff) return res.status(400).json({ error: 'Assignee must be an agent or admin' });
+  }
+
+  const changes = {};
+  for (const [key, value] of Object.entries(data)) {
+    const before = ticket[key] ? String(ticket[key]) : null;
+    if (before !== value) changes[key] = { from: before, to: value };
+  }
+  if (Object.keys(changes).length) {
+    ticket.set(data);
+    await ticket.save();
+    await audit(req.user._id, 'ticket.updated', ticket._id, changes);
+  }
+  res.json(await populate(Ticket.findById(ticket._id)));
+});
+
+router.post('/:id/comments', async (req, res) => {
+  const { body } = z.object({ body: z.string().trim().min(1).max(3000) }).parse(req.body);
+  const ticket = await findVisible(req, res);
+  if (!ticket) return;
+  ticket.comments.push({ author: req.user._id, body });
+  await ticket.save();
+  await audit(req.user._id, 'ticket.commented', ticket._id);
+  res.status(201).json(await populate(Ticket.findById(ticket._id)));
+});
+
+router.get('/:id/audit', requireRole('agent', 'admin'), async (req, res) => {
+  const ticket = await findVisible(req, res);
+  if (!ticket) return;
+  res.json(await AuditLog.find({ ticket: ticket._id }).sort({ createdAt: 1 }).populate('actor', 'name'));
+});
+
+export default router;

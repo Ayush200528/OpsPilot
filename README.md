@@ -1,0 +1,34 @@
+# OpsPilot
+
+AI-powered service desk on the MERN stack.
+
+## Status
+
+Built: sign-up and sign-in, three roles (requester, agent, admin), tickets, comments, audit log.
+Not built yet: AI triage, RAG answers, approval-gated actions, admin screen for roles.
+
+The backend API tests have not been run yet.
+
+## Run it
+
+Needs Node 20.19+ and MongoDB (local or Atlas).
+
+```bash
+cd server
+npm install
+cp .env.example .env   # set JWT_SECRET, MONGODB_URI, SEED_PASSWORD
+npm run seed           # demo data; clears the target database
+npm run dev
+```
+
+In a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev            # http://localhost:5173
+```
+
+Tests: `cd server && npm test`
+
+Demo accounts (password is your SEED_PASSWORD): admin@opspilot.test, agent@opspilot.test, priya@opspilot.test, rohan@opspilot.test
