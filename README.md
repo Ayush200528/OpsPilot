@@ -10,6 +10,7 @@ RAG replies: staff add help articles, and AI drafts a reply from the closest one
 Similarity is computed in the API, which suits a small knowledge base.
 Approval-gated actions: AI proposes priority, status or assignee changes, which apply only after a person approves.
 Resolving a ticket needs a 6-digit code that only the requester sees. Admins can override, which is logged.
+Employee directory: department, designation and manager, edited by admins.
 Admin screen: admins change roles and see recent role changes.
 Not built yet: deployment.
 

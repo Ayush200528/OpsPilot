@@ -138,3 +138,22 @@ test('an agent needs the requester code to resolve a ticket', async () => {
   assert.equal(done.status, 200);
   assert.equal(done.body.status, 'resolved');
 });
+
+test('directory profiles are edited by admins without reporting loops', async () => {
+  const boss = await register('bossx');
+  const ian = await register('ianxx');
+  await User.updateOne({ _id: boss.user.id }, { role: 'admin' });
+  const edit = (who, target, body) =>
+    request(app).patch(`/api/users/${target.user.id}/profile`).set(as(who)).send(body);
+
+  assert.equal((await edit(ian, ian, { designation: 'CEO' })).status, 403);
+  assert.equal((await edit(boss, ian, { department: 'Finance', manager: boss.user.id })).status, 200);
+  assert.equal((await edit(boss, boss, { manager: ian.user.id })).status, 400);
+  assert.equal((await edit(boss, ian, { role: 'admin' })).status, 400);
+
+  const list = (await request(app).get('/api/users/directory').set(as(ian))).body;
+  const entry = list.find((u) => u._id === ian.user.id);
+  assert.equal(entry.department, 'Finance');
+  assert.equal(entry.manager.name, 'bossx');
+  assert.equal(entry.passwordHash, undefined);
+});
