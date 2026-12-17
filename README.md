@@ -7,7 +7,7 @@ AI-powered service desk on the MERN stack.
 Built: sign-up and sign-in, three roles (requester, agent, admin), tickets, comments, audit log.
 Not built yet: AI triage, RAG answers, approval-gated actions, admin screen for roles.
 
-The backend API tests have not been run yet.
+The backend API test (roles, ticket visibility, audit trail) passes.
 
 ## Run it
 
