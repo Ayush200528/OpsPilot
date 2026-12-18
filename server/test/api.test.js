@@ -157,3 +157,32 @@ test('directory profiles are edited by admins without reporting loops', async ()
   assert.equal(entry.manager.name, 'bossx');
   assert.equal(entry.passwordHash, undefined);
 });
+
+test('leave goes to the manager and balances are enforced', async () => {
+  const boss = await register('mgrxx');
+  const emp = await register('empxx');
+  const other = await register('othxx');
+  await User.updateOne({ _id: emp.user.id }, { manager: boss.user.id });
+  const year = new Date().getUTCFullYear() + 1;
+  const apply = (who, body) => request(app).post('/api/leaves').set(as(who)).send({ type: 'casual', reason: 'Family trip', ...body });
+
+  assert.equal((await apply(emp, { startDate: '2000-01-03', endDate: '2000-01-04' })).status, 400);
+  assert.equal((await apply(emp, { startDate: `${year}-03-09`, endDate: `${year}-03-08` })).status, 400);
+  assert.equal((await apply(emp, { startDate: `${year}-03-02`, endDate: `${year}-03-31` })).status, 400);
+  const first = await apply(emp, { startDate: `${year}-03-02`, endDate: `${year}-03-06` });
+  assert.equal(first.status, 201);
+  assert.equal(first.body.days, 5);
+  assert.equal((await apply(emp, { startDate: `${year}-03-05`, endDate: `${year}-03-09` })).status, 409);
+
+  const decide = (who, id, decision) => request(app).post(`/api/leaves/${id}/decision`).set(as(who)).send({ decision });
+  assert.equal((await decide(emp, first.body._id, 'approve')).status, 404);
+  assert.equal((await decide(other, first.body._id, 'approve')).status, 404);
+  assert.equal((await request(app).get('/api/leaves/team').set(as(other))).body.length, 0);
+  assert.equal((await request(app).get('/api/leaves/team').set(as(boss))).body.length, 1);
+  assert.equal((await decide(boss, first.body._id, 'approve')).status, 200);
+  assert.equal((await decide(boss, first.body._id, 'reject')).status, 409);
+
+  const mine = await request(app).get(`/api/leaves/mine?year=${year}`).set(as(emp));
+  assert.equal(mine.body.balances.casual.left, 7);
+  assert.equal((await apply(emp, { startDate: `${year}-05-04`, endDate: `${year}-05-22` })).status, 400);
+});

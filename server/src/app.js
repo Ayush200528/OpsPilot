@@ -7,6 +7,7 @@ import auth from './routes/auth.js';
 import tickets from './routes/tickets.js';
 import actions from './routes/actions.js';
 import articles from './routes/articles.js';
+import leaves from './routes/leaves.js';
 import users from './routes/users.js';
 
 const app = express();
@@ -19,6 +20,7 @@ app.use('/api/auth', auth);
 app.use('/api/tickets/:id/actions', actions);
 app.use('/api/tickets', tickets);
 app.use('/api/users', users);
+app.use('/api/leaves', leaves);
 app.use('/api/articles', articles);
 
 app.use((err, req, res, next) => {

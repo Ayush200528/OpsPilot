@@ -53,3 +53,5 @@ summary { cursor: pointer; font-weight: 500; }
 @media (max-width: 720px) { .users li { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }
 .code { font-size: 1.8rem; letter-spacing: .2em; }
 .toolbar .search { width: 240px; }
+.balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.balances .panel { margin: 0; }

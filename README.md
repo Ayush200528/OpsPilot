@@ -11,6 +11,7 @@ Similarity is computed in the API, which suits a small knowledge base.
 Approval-gated actions: AI proposes priority, status or assignee changes, which apply only after a person approves.
 Resolving a ticket needs a 6-digit code that only the requester sees. Admins can override, which is logged.
 Employee directory: department, designation and manager, edited by admins.
+Leave: employees apply, managers (set in the Directory) approve or reject, and yearly balances are tracked. Admins approve for people without a manager.
 Admin screen: admins change roles and see recent role changes.
 Not built yet: deployment.
 
