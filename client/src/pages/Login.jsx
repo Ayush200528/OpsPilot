@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import { Notice } from '../ui.jsx';
 
 export default function Login({ onSignIn }) {
   const [isNew, setNew] = useState(false);
@@ -20,17 +21,28 @@ export default function Login({ onSignIn }) {
   }
 
   return (
-    <form className="login" onSubmit={submit}>
-      <h1>OpsPilot</h1>
-      <p>{isNew ? 'Create an account to raise a ticket.' : 'Sign in to your service desk.'}</p>
-      {isNew && <label>Name<input name="name" required minLength={2} autoComplete="name" /></label>}
-      <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-      <label>Password<input name="password" type="password" required minLength={8} autoComplete={isNew ? 'new-password' : 'current-password'} /></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button disabled={busy}>{isNew ? 'Create account' : 'Sign in'}</button>
-      <button type="button" className="quiet" onClick={() => { setNew(!isNew); setError(''); }}>
-        {isNew ? 'I already have an account' : 'Create an account'}
-      </button>
-    </form>
+    <div className="auth">
+      <section className="auth-side">
+        <h1>OpsPilot</h1>
+        <p>One desk for IT requests, leave and team work.</p>
+        <ul>
+          <li>AI suggests a priority and a reply. A person always decides.</li>
+          <li>Tickets close only with the requester's code.</li>
+          <li>Every change is recorded with who made it.</li>
+        </ul>
+      </section>
+      <form className="auth-form" onSubmit={submit}>
+        <h2>{isNew ? 'Create your account' : 'Sign in'}</h2>
+        <p className="muted">{isNew ? 'New accounts can raise tickets and request leave.' : 'Use the email and password for your account.'}</p>
+        {isNew && <label className="field">Full name<input name="name" required minLength={2} autoComplete="name" /></label>}
+        <label className="field">Email<input name="email" type="email" required autoComplete="email" /></label>
+        <label className="field">Password<input name="password" type="password" required minLength={8} autoComplete={isNew ? 'new-password' : 'current-password'} /></label>
+        <Notice>{error}</Notice>
+        <button disabled={busy}>{busy ? 'Please wait' : isNew ? 'Create account' : 'Sign in'}</button>
+        <button type="button" className="ghost" onClick={() => { setNew(!isNew); setError(''); }}>
+          {isNew ? 'I already have an account' : 'Create an account'}
+        </button>
+      </form>
+    </div>
   );
 }
