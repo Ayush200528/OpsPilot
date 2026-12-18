@@ -42,7 +42,9 @@ test('roles, ticket visibility and audit trail', async () => {
   const bob = await register('bobby');
   const sam = await register('sammy');
   assert.equal(alice.user.role, 'requester', 'sign-up cannot choose a role');
+  const lead = await register('itlead');
   await User.updateOne({ _id: sam.user.id }, { role: 'agent' });
+  await User.updateOne({ _id: lead.user.id }, { role: 'it_manager' });
 
   const created = await request(app).post('/api/tickets').set(as(alice))
     .send({ title: 'Printer is offline', description: 'The floor two printer shows offline.' });
@@ -54,14 +56,18 @@ test('roles, ticket visibility and audit trail', async () => {
   assert.equal((await request(app).get('/api/tickets').set(as(bob))).body.length, 0);
   assert.equal((await request(app).patch(url).set(as(alice)).send({ status: 'closed' })).status, 403);
 
-  const updated = await request(app).patch(url).set(as(sam)).send({ status: 'in_progress', assignee: sam.user.id });
-  assert.equal(updated.body.assignee.name, 'sammy');
-  const bad = await request(app).patch(url).set(as(sam)).send({ assignee: bob.user.id });
+  const started = await request(app).patch(url).set(as(sam)).send({ status: 'in_progress' });
+  assert.equal(started.status, 200);
+  assert.equal((await request(app).patch(url).set(as(sam)).send({ assignee: sam.user.id })).status, 403);
+  const bad = await request(app).patch(url).set(as(lead)).send({ assignee: bob.user.id });
   assert.equal(bad.status, 400);
+  assert.equal((await request(app).patch(url).set(as(lead)).send({ assignee: lead.user.id })).status, 400);
+  const assigned = await request(app).patch(url).set(as(lead)).send({ assignee: sam.user.id });
+  assert.equal(assigned.body.assignee.name, 'sammy');
 
   await request(app).post(`${url}/comments`).set(as(alice)).send({ body: 'Still offline today.' });
   const log = await request(app).get(`${url}/audit`).set(as(sam));
-  assert.deepEqual(log.body.map((e) => e.action), ['ticket.created', 'ticket.updated', 'ticket.commented']);
+  assert.deepEqual(log.body.map((e) => e.action), ['ticket.created', 'ticket.updated', 'ticket.updated', 'ticket.commented']);
 });
 
 test('a proposal changes nothing until approved, and only once', async () => {
@@ -99,7 +105,9 @@ test('only an admin manages roles, and demotion frees assigned tickets', async (
   const root = await register('rootx');
   const eve = await register('evexx');
   const fay = await register('fayxx');
+  const boss = await register('itboss');
   await User.updateOne({ _id: root.user.id }, { role: 'admin' });
+  await User.updateOne({ _id: boss.user.id }, { role: 'it_manager' });
   const setRole = (who, target, role) =>
     request(app).patch(`/api/users/${target.user.id}/role`).set(as(who)).send({ role });
 
@@ -111,7 +119,8 @@ test('only an admin manages roles, and demotion frees assigned tickets', async (
   const created = await request(app).post('/api/tickets').set(as(fay))
     .send({ title: 'Screen flickers', description: 'The external monitor keeps flickering.' });
   const url = `/api/tickets/${created.body._id}`;
-  await request(app).patch(url).set(as(eve)).send({ assignee: eve.user.id });
+  assert.equal((await request(app).patch(url).set(as(root)).send({ assignee: eve.user.id })).status, 403);
+  assert.equal((await request(app).patch(url).set(as(boss)).send({ assignee: eve.user.id })).status, 200);
   assert.equal((await setRole(root, eve, 'requester')).status, 200);
   assert.equal((await request(app).get(url).set(as(root))).body.assignee, null);
 
@@ -235,4 +244,26 @@ test('managers see their team and assign work only to it', async () => {
   assert.equal((await review(lead, 'approve')).status, 409);
   assert.equal((await request(app).get('/api/tasks/mine').set(as(mate))).body[0].status, 'done');
   assert.equal((await request(app).get('/api/team').set(as(lead))).body[0].tasks.length, 0);
+});
+
+test('dashboards show personal numbers, and team numbers only to managers', async () => {
+  const lead = await register('dashlead');
+  const mate = await register('dashmate');
+  const other = await register('dashoth');
+  await User.updateOne({ _id: mate.user.id }, { manager: lead.user.id });
+  await request(app).post('/api/tickets').set(as(mate))
+    .send({ title: 'Mouse is not working', description: 'The wireless mouse stopped responding.' });
+  await request(app).post('/api/tasks').set(as(lead)).send({ assignee: mate.user.id, title: 'Update the stock list' });
+
+  const own = (await request(app).get('/api/dashboard').set(as(mate))).body;
+  assert.equal(own.me.tickets.open, 1);
+  assert.equal(own.me.tasks.todo, 1);
+  assert.equal(own.team, null);
+  assert.equal(own.desk, null);
+
+  const boss = (await request(app).get('/api/dashboard').set(as(lead))).body;
+  assert.equal(boss.team.size, 1);
+  assert.equal(boss.team.members[0].open, 1);
+  assert.equal((await request(app).get('/api/dashboard').set(as(other))).body.team, null);
+  assert.equal((await request(app).get('/api/dashboard')).status, 401);
 });

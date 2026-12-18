@@ -19,7 +19,7 @@ export default function Users({ me }) {
   useEffect(() => { load(); }, [load]);
 
   async function setRole(user, role) {
-    if (!confirm(`Make ${user.name} ${role === 'requester' ? 'a requester' : `an ${role}`}?`)) return;
+    if (!confirm(`Change ${user.name}'s role to ${label(role)}?`)) return;
     setError('');
     try {
       await api(`/users/${user._id}/role`, { method: 'PATCH', body: { role } });
@@ -49,7 +49,7 @@ export default function Users({ me }) {
                     </td>
                     <td>
                       <select aria-label={`Role of ${u.name}`} value={u.role} disabled={u._id === me.id} onChange={(e) => setRole(u, e.target.value)}>
-                        {['requester', 'agent', 'admin'].map((r) => <option key={r} value={r}>{label(r)}</option>)}
+                        {['requester', 'agent', 'it_manager', 'admin'].map((r) => <option key={r} value={r}>{label(r)}</option>)}
                       </select>
                     </td>
                   </tr>

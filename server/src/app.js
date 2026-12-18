@@ -10,6 +10,7 @@ import articles from './routes/articles.js';
 import leaves from './routes/leaves.js';
 import tasks from './routes/tasks.js';
 import team from './routes/team.js';
+import dashboard from './routes/dashboard.js';
 import users from './routes/users.js';
 
 const app = express();
@@ -22,6 +23,7 @@ app.use('/api/auth', auth);
 app.use('/api/tickets/:id/actions', actions);
 app.use('/api/tickets', tickets);
 app.use('/api/users', users);
+app.use('/api/dashboard', dashboard);
 app.use('/api/leaves', leaves);
 app.use('/api/tasks', tasks);
 app.use('/api/team', team);

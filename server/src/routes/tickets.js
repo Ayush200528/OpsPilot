@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 import { config } from '../config.js';
 import Ticket, { STATUSES, PRIORITIES, CATEGORIES } from '../models/Ticket.js';
-import User from '../models/User.js';
+import User, { STAFF } from '../models/User.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
@@ -78,7 +78,7 @@ router.get('/:id', async (req, res) => {
   if (ticket) res.json(await detail(ticket._id, req.user));
 });
 
-router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
+router.patch('/:id', requireRole(...STAFF), async (req, res) => {
   const data = z
     .object({
       status: z.enum(STATUSES),
@@ -92,13 +92,16 @@ router.patch('/:id', requireRole('agent', 'admin'), async (req, res) => {
     .parse(req.body);
   const { code } = data;
   delete data.code;
+  if ('assignee' in data && req.user.role !== 'it_manager') {
+    return res.status(403).json({ error: 'Only the IT support manager can assign tickets' });
+  }
 
   const ticket = await findVisible(req, res);
   if (!ticket) return;
 
   if (data.assignee) {
-    const staff = await User.exists({ _id: data.assignee, role: { $in: ['agent', 'admin'] } });
-    if (!staff) return res.status(400).json({ error: 'Assignee must be an agent or admin' });
+    const member = await User.exists({ _id: data.assignee, role: 'agent' });
+    if (!member) return res.status(400).json({ error: 'Tickets can only be assigned to IT support members' });
   }
 
   // Finishing a ticket needs the requester's code. An admin may override, and that is logged.
@@ -144,7 +147,7 @@ router.post('/:id/comments', async (req, res) => {
   res.status(201).json(await detail(ticket._id, req.user));
 });
 
-router.post('/:id/draft', requireRole('agent', 'admin'), aiLimit, async (req, res) => {
+router.post('/:id/draft', requireRole(...STAFF), aiLimit, async (req, res) => {
   const ticket = await findVisible(req, res);
   if (!ticket) return;
   if (!config.geminiKey) return res.status(503).json({ error: 'AI drafting needs GEMINI_API_KEY' });
@@ -160,7 +163,7 @@ router.post('/:id/draft', requireRole('agent', 'admin'), aiLimit, async (req, re
   res.json(draft);
 });
 
-router.get('/:id/audit', requireRole('agent', 'admin'), async (req, res) => {
+router.get('/:id/audit', requireRole(...STAFF), async (req, res) => {
   const ticket = await findVisible(req, res);
   if (!ticket) return;
   res.json(await AuditLog.find({ ticket: ticket._id }).sort({ createdAt: 1 }).populate('actor', 'name'));

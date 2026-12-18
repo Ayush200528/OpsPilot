@@ -69,3 +69,39 @@ export const Empty = ({ title, children }) => (
 );
 
 export const Loading = ({ what }) => <p className="muted">Loading {what}</p>;
+
+// A single bar split into coloured parts, with a text legend so colour is never the only cue.
+export function StackedBar({ items, name }) {
+  const total = items.reduce((n, i) => n + i.value, 0);
+  return (
+    <div>
+      <div className="stacked" role="img" aria-label={`${name}: ${items.map((i) => `${i.value} ${i.text}`).join(', ')}`}>
+        {total === 0 ? <span className="seg empty" /> : items.filter((i) => i.value).map((i) => (
+          <span key={i.text} className={`seg ${i.tone}`} style={{ flexGrow: i.value }} />
+        ))}
+      </div>
+      <ul className="legend">
+        {items.map((i) => <li key={i.text}><span className={`swatch ${i.tone}`} /> {i.text} <strong>{i.value}</strong></li>)}
+      </ul>
+    </div>
+  );
+}
+
+export const Facts = ({ items }) => (
+  <dl className="facts">
+    {items.map((f) => (
+      <div key={f.text}><dd className={f.tone}>{f.value}</dd><dt>{f.text}</dt></div>
+    ))}
+  </dl>
+);
+
+export function LoadRow({ name, value, max, extra }) {
+  return (
+    <div className="load-row">
+      <span className="load-name">{name}</span>
+      <div className="bar" role="img" aria-label={`${value} open`}><span style={{ width: `${max ? (value / max) * 100 : 0}%` }} /></div>
+      <span className="load-value">{value}</span>
+      <span className="load-extra">{extra}</span>
+    </div>
+  );
+}

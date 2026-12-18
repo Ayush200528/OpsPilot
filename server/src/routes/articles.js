@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import Article from '../models/Article.js';
+import { STAFF } from '../models/User.js';
 import { config } from '../config.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
@@ -9,7 +10,7 @@ import { embed } from '../services/gemini.js';
 import { documentText } from '../services/rag.js';
 
 const router = Router();
-router.use(requireAuth, requireRole('agent', 'admin'));
+router.use(requireAuth, requireRole(...STAFF));
 
 router.get('/', async (req, res) => {
   res.json(await Article.find().sort({ title: 1 }));

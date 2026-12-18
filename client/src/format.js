@@ -1,4 +1,9 @@
-const NAMES = { todo: 'To do', in_progress: 'In progress' };
+const NAMES = {
+  todo: 'To do',
+  in_progress: 'In progress',
+  agent: 'IT support member',
+  it_manager: 'IT support manager',
+};
 
 export const label = (value) => {
   if (NAMES[value]) return NAMES[value];

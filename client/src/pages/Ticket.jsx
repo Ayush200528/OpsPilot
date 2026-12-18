@@ -49,13 +49,13 @@ export default function Ticket({ user }) {
       setTicket(await api(`/tickets/${id}`));
       if (staff) {
         setLog(await api(`/tickets/${id}/audit`));
-        setPeople(await api('/users/staff'));
+        if (user.role === 'it_manager') setPeople(await api('/users/assignable'));
         setActions(await api(`/tickets/${id}/actions`));
       }
     } catch (err) {
       setError(err.message);
     }
-  }, [id, staff]);
+  }, [id, staff, user.role]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -180,7 +180,7 @@ export default function Ticket({ user }) {
                     <p className="muted">{a.reason}</p>
                   </div>
                   <div className="btn-row">
-                    <button onClick={() => decide(a, 'approve')}>Approve</button>
+                    <button disabled={a.field === 'assignee' && user.role !== 'it_manager'} title={a.field === 'assignee' && user.role !== 'it_manager' ? 'Only the IT support manager can approve an assignment' : undefined} onClick={() => decide(a, 'approve')}>Approve</button>
                     <button className="secondary" onClick={() => decide(a, 'reject')}>Reject</button>
                   </div>
                 </div>
@@ -251,12 +251,19 @@ export default function Ticket({ user }) {
                 )}
                 {select('priority')}
                 {select('category')}
-                <label className="field">Assignee
-                  <select value={ticket.assignee?._id || ''} onChange={(e) => send(`/tickets/${id}`, 'PATCH', { assignee: e.target.value || null })}>
-                    <option value="">Unassigned</option>
-                    {people.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
-                  </select>
-                </label>
+                {user.role === 'it_manager' ? (
+                  <label className="field">Assigned to
+                    <select value={ticket.assignee?._id || ''} onChange={(e) => send(`/tickets/${id}`, 'PATCH', { assignee: e.target.value || null })}>
+                      <option value="">Unassigned</option>
+                      {people.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <div className="field">Assigned to
+                    <p className="plain-value">{ticket.assignee?.name || 'Nobody yet'}</p>
+                    <p className="muted">Only the IT support manager assigns tickets.</p>
+                  </div>
+                )}
               </section>
               <section className="card">
                 <h2>History</h2>

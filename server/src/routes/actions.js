@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 import Action from '../models/Action.js';
 import Ticket from '../models/Ticket.js';
-import User from '../models/User.js';
+import User, { STAFF } from '../models/User.js';
 import { config } from '../config.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
@@ -12,7 +12,7 @@ import { proposeActions } from '../services/agent.js';
 
 // Mounted at /api/tickets/:id/actions, for staff only.
 const router = Router({ mergeParams: true });
-router.use(requireAuth, requireRole('agent', 'admin'));
+router.use(requireAuth, requireRole(...STAFF));
 
 router.use(async (req, res, next) => {
   req.ticket = mongoose.isValidObjectId(req.params.id) && (await Ticket.findById(req.params.id));
@@ -27,7 +27,7 @@ router.get('/', async (req, res) => res.json(await pending(req.ticket._id)));
 
 router.post('/', rateLimit({ windowMs: 60 * 1000, limit: 10 }), async (req, res) => {
   if (!config.geminiKey) return res.status(503).json({ error: 'AI proposals need GEMINI_API_KEY' });
-  const users = await User.find({ role: { $in: ['agent', 'admin'] } }, 'name').lean();
+  const users = await User.find({ role: 'agent' }, 'name').lean();
   const staff = await Promise.all(
     users.map(async (u) => ({
       ...u,
@@ -51,6 +51,12 @@ router.post('/', rateLimit({ windowMs: 60 * 1000, limit: 10 }), async (req, res)
 
 router.post('/:actionId', async (req, res) => {
   const { decision } = z.object({ decision: z.enum(['approve', 'reject']) }).parse(req.body);
+  // Assigning is the IT support manager's decision, even when the AI proposes it.
+  if (decision === 'approve' && req.user.role !== 'it_manager') {
+    const peek = mongoose.isValidObjectId(req.params.actionId) &&
+      (await Action.findOne({ _id: req.params.actionId, ticket: req.ticket._id, state: 'pending' }));
+    if (peek?.field === 'assignee') return res.status(403).json({ error: 'Only the IT support manager can approve an assignment' });
+  }
   // Claiming the pending action in one step means it can only be decided once.
   const action =
     mongoose.isValidObjectId(req.params.actionId) &&
@@ -64,7 +70,7 @@ router.post('/:actionId', async (req, res) => {
   if (decision === 'approve') {
     const finishes = action.field === 'status' && ['resolved', 'closed'].includes(action.to);
     const stillStaff =
-      action.field !== 'assignee' || (await User.exists({ _id: action.to, role: { $in: ['agent', 'admin'] } }));
+      action.field !== 'assignee' || (await User.exists({ _id: action.to, role: 'agent' }));
     // Apply only if the ticket still has the value the AI saw.
     const result =
       !finishes &&

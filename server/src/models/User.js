@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 
-export const ROLES = ['requester', 'agent', 'admin'];
+// agent = IT support member. Only an it_manager assigns tickets, and only to agents.
+export const ROLES = ['requester', 'agent', 'it_manager', 'admin'];
+export const STAFF = ['agent', 'it_manager', 'admin'];
 
 const userSchema = new mongoose.Schema(
   {

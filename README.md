@@ -13,6 +13,8 @@ Resolving a ticket needs a 6-digit code that only the requester sees. Admins can
 Employee directory: department, designation and manager, edited by admins.
 Leave: employees apply, managers (set in the Directory) approve or reject, and yearly balances are tracked. Admins approve for people without a manager.
 Team: managers see their direct reports, approve their leave and assign tasks. Everyone has a My work page. An employee marks a task as done, and the manager approves it or sends it back with a note.
+Roles: requester, IT support member (agent), IT support manager and admin. Only the IT support manager assigns tickets, and only to IT support members. Admins manage roles.
+Dashboards: an employee view for everyone, a team view for managers, and an IT desk view for IT staff.
 Admin screen: admins change roles and see recent role changes.
 Not built yet: deployment.
 
