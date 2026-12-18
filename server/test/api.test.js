@@ -209,12 +209,30 @@ test('managers see their team and assign work only to it', async () => {
   const made = await create(lead, mate.user.id);
   assert.equal(made.status, 201);
 
-  const update = (who, status) => request(app).patch(`/api/tasks/${made.body._id}`).set(as(who)).send({ status });
-  assert.equal((await update(stranger, 'done')).status, 404);
+  const id = made.body._id;
+  const update = (who, status) => request(app).patch(`/api/tasks/${id}`).set(as(who)).send({ status });
+  const submit = (who) => request(app).post(`/api/tasks/${id}/submit`).set(as(who));
+  const review = (who, decision, note) => request(app).post(`/api/tasks/${id}/review`).set(as(who)).send({ decision, note });
+
+  assert.equal((await update(stranger, 'in_progress')).status, 404);
+  assert.equal((await update(mate, 'done')).status, 400);
   assert.equal((await update(mate, 'in_progress')).status, 200);
-  const mine = await request(app).get('/api/tasks/mine').set(as(mate));
-  assert.equal(mine.body[0].status, 'in_progress');
-  assert.equal((await request(app).get('/api/team').set(as(lead))).body[0].tasks.length, 1);
-  assert.equal((await update(lead, 'done')).status, 200);
+  assert.equal((await submit(lead)).status, 409);
+  assert.equal((await review(lead, 'approve')).status, 409);
+  assert.equal((await submit(mate)).status, 200);
+  assert.equal((await update(mate, 'todo')).status, 409);
+  assert.equal((await review(mate, 'approve')).status, 404);
+  assert.equal((await review(stranger, 'approve')).status, 404);
+  assert.equal((await request(app).get('/api/team').set(as(lead))).body[0].tasks[0].status, 'submitted');
+
+  const back = await review(lead, 'return', 'The totals are missing');
+  assert.equal(back.body.status, 'in_progress');
+  assert.equal(back.body.reviewNote, 'The totals are missing');
+  assert.equal((await submit(mate)).status, 200);
+  const approved = await review(lead, 'approve');
+  assert.equal(approved.body.status, 'done');
+  assert.equal(approved.body.reviewNote, undefined);
+  assert.equal((await review(lead, 'approve')).status, 409);
+  assert.equal((await request(app).get('/api/tasks/mine').set(as(mate))).body[0].status, 'done');
   assert.equal((await request(app).get('/api/team').set(as(lead))).body[0].tasks.length, 0);
 });

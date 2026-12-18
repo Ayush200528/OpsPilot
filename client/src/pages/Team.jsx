@@ -65,13 +65,24 @@ export default function Team() {
               <div className="muted" key={l._id}>Approved leave: {range(l)}</div>
             ))}
 
+            {p.tasks.filter((t) => t.status === 'submitted').map((t) => (
+              <form className="panel" key={t._id} onSubmit={(e) => e.preventDefault()}>
+                <strong>Marked as done</strong>: {t.title}
+                {t.description && <p className="body">{t.description}</p>}
+                <label>Note if sending back<input name="note" maxLength={300} onChange={(e) => (t.note = e.target.value)} /></label>
+                <button type="button" onClick={() => run(`/tasks/${t._id}/review`, 'POST', { decision: 'approve' })}>Approve work</button>
+                <button type="button" className="quiet" onClick={() => run(`/tasks/${t._id}/review`, 'POST', { decision: 'return', note: t.note })}>Send back</button>
+              </form>
+            ))}
+
             <h3>Open work</h3>
-            {p.tasks.length === 0 && <p className="muted">No open tasks.</p>}
-            {p.tasks.map((t) => (
+            {p.tasks.filter((t) => t.status !== 'submitted').length === 0 && <p className="muted">No open tasks.</p>}
+            {p.tasks.filter((t) => t.status !== 'submitted').map((t) => (
               <div key={t._id} className="task">
                 <span>{t.title}{t.dueDate && <span className="muted"> due {t.dueDate}</span>}</span>
                 <select aria-label={`Status of ${t.title}`} value={t.status} onChange={(e) => run(`/tasks/${t._id}`, 'PATCH', { status: e.target.value })}>
-                  {['todo', 'in_progress', 'done'].map((s) => <option key={s} value={s}>{label(s)}</option>)}
+                  <option value="todo">To do</option>
+                  <option value="in_progress">In progress</option>
                 </select>
               </div>
             ))}

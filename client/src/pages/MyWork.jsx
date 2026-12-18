@@ -12,10 +12,10 @@ export default function MyWork() {
   );
   useEffect(() => { load(); }, [load]);
 
-  async function setStatus(task, status) {
+  async function act(path, method, body) {
     setError('');
     try {
-      await api(`/tasks/${task._id}`, { method: 'PATCH', body: { status } });
+      await api(path, { method, body });
     } catch (err) {
       setError(err.message);
     }
@@ -34,11 +34,20 @@ export default function MyWork() {
           {t.dueDate && <span className="muted"> due {t.dueDate}</span>}
           {t.description && <p className="body">{t.description}</p>}
           <div className="muted">From {t.assignedBy?.name}</div>
-          <label>Status
-            <select value={t.status} onChange={(e) => setStatus(t, e.target.value)}>
-              {['todo', 'in_progress', 'done'].map((s) => <option key={s} value={s}>{label(s)}</option>)}
-            </select>
-          </label>
+          {t.reviewNote && t.status === 'in_progress' && <p className="error">Sent back: {t.reviewNote}</p>}
+          {['todo', 'in_progress'].includes(t.status) && (
+            <>
+              <label>Status
+                <select value={t.status} onChange={(e) => act(`/tasks/${t._id}`, 'PATCH', { status: e.target.value })}>
+                  <option value="todo">To do</option>
+                  <option value="in_progress">In progress</option>
+                </select>
+              </label>
+              <button onClick={() => act(`/tasks/${t._id}/submit`, 'POST')}>Mark as done</button>
+            </>
+          )}
+          {t.status === 'submitted' && <p>Waiting for {t.assignedBy?.name} to approve.</p>}
+          {t.status === 'done' && <p>Approved{t.reviewedBy && ` by ${t.reviewedBy.name}`}.</p>}
         </div>
       ))}
     </>
