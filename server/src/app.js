@@ -8,6 +8,8 @@ import tickets from './routes/tickets.js';
 import actions from './routes/actions.js';
 import articles from './routes/articles.js';
 import leaves from './routes/leaves.js';
+import tasks from './routes/tasks.js';
+import team from './routes/team.js';
 import users from './routes/users.js';
 
 const app = express();
@@ -21,6 +23,8 @@ app.use('/api/tickets/:id/actions', actions);
 app.use('/api/tickets', tickets);
 app.use('/api/users', users);
 app.use('/api/leaves', leaves);
+app.use('/api/tasks', tasks);
+app.use('/api/team', team);
 app.use('/api/articles', articles);
 
 app.use((err, req, res, next) => {

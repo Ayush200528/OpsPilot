@@ -190,3 +190,31 @@ test('leave goes to the manager and balances are enforced', async () => {
   assert.equal(mine.body.balances.casual.left, 7);
   assert.equal((await apply(emp, { startDate: day(35), endDate: day(53) })).status, 400);
 });
+
+test('managers see their team and assign work only to it', async () => {
+  const lead = await register('leadx');
+  const mate = await register('matex');
+  const stranger = await register('strgr');
+  await User.updateOne({ _id: mate.user.id }, { manager: lead.user.id });
+  const create = (who, assignee, extra = {}) =>
+    request(app).post('/api/tasks').set(as(who)).send({ assignee, title: 'Prepare the monthly report', ...extra });
+
+  const team = await request(app).get('/api/team').set(as(lead));
+  assert.deepEqual(team.body.map((p) => p.name), ['matex']);
+  assert.equal((await request(app).get('/api/team').set(as(stranger))).body.length, 0);
+
+  assert.equal((await create(stranger, mate.user.id)).status, 403);
+  assert.equal((await create(mate, mate.user.id)).status, 403);
+  assert.equal((await create(lead, mate.user.id, { dueDate: '2000-01-01' })).status, 400);
+  const made = await create(lead, mate.user.id);
+  assert.equal(made.status, 201);
+
+  const update = (who, status) => request(app).patch(`/api/tasks/${made.body._id}`).set(as(who)).send({ status });
+  assert.equal((await update(stranger, 'done')).status, 404);
+  assert.equal((await update(mate, 'in_progress')).status, 200);
+  const mine = await request(app).get('/api/tasks/mine').set(as(mate));
+  assert.equal(mine.body[0].status, 'in_progress');
+  assert.equal((await request(app).get('/api/team').set(as(lead))).body[0].tasks.length, 1);
+  assert.equal((await update(lead, 'done')).status, 200);
+  assert.equal((await request(app).get('/api/team').set(as(lead))).body[0].tasks.length, 0);
+});

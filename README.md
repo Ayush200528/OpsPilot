@@ -12,6 +12,7 @@ Approval-gated actions: AI proposes priority, status or assignee changes, which 
 Resolving a ticket needs a 6-digit code that only the requester sees. Admins can override, which is logged.
 Employee directory: department, designation and manager, edited by admins.
 Leave: employees apply, managers (set in the Directory) approve or reject, and yearly balances are tracked. Admins approve for people without a manager.
+Team: managers see their direct reports, approve their leave and assign tasks. Everyone has a My work page.
 Admin screen: admins change roles and see recent role changes.
 Not built yet: deployment.
 

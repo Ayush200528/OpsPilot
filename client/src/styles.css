@@ -55,3 +55,6 @@ summary { cursor: pointer; font-weight: 500; }
 .toolbar .search { width: 240px; }
 .balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .balances .panel { margin: 0; }
+.task { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; }
+.task select { width: 140px; }
+h3 { font-size: .95rem; margin: 20px 0 8px; }
