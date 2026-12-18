@@ -164,15 +164,19 @@ test('leave goes to the manager and balances are enforced', async () => {
   const other = await register('othxx');
   await User.updateOne({ _id: emp.user.id }, { manager: boss.user.id });
   const year = new Date().getUTCFullYear() + 1;
+  // A real Monday, so the day counts do not depend on the year.
+  const monday = new Date(Date.UTC(year, 2, 1));
+  while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() + 1);
+  const day = (n) => new Date(monday.getTime() + n * 86_400_000).toISOString().slice(0, 10);
   const apply = (who, body) => request(app).post('/api/leaves').set(as(who)).send({ type: 'casual', reason: 'Family trip', ...body });
 
   assert.equal((await apply(emp, { startDate: '2000-01-03', endDate: '2000-01-04' })).status, 400);
-  assert.equal((await apply(emp, { startDate: `${year}-03-09`, endDate: `${year}-03-08` })).status, 400);
-  assert.equal((await apply(emp, { startDate: `${year}-03-02`, endDate: `${year}-03-31` })).status, 400);
-  const first = await apply(emp, { startDate: `${year}-03-02`, endDate: `${year}-03-06` });
+  assert.equal((await apply(emp, { startDate: day(4), endDate: day(0) })).status, 400);
+  assert.equal((await apply(emp, { startDate: day(0), endDate: day(29) })).status, 400);
+  const first = await apply(emp, { startDate: day(0), endDate: day(4) });
   assert.equal(first.status, 201);
   assert.equal(first.body.days, 5);
-  assert.equal((await apply(emp, { startDate: `${year}-03-05`, endDate: `${year}-03-09` })).status, 409);
+  assert.equal((await apply(emp, { startDate: day(3), endDate: day(7) })).status, 409);
 
   const decide = (who, id, decision) => request(app).post(`/api/leaves/${id}/decision`).set(as(who)).send({ decision });
   assert.equal((await decide(emp, first.body._id, 'approve')).status, 404);
@@ -184,5 +188,5 @@ test('leave goes to the manager and balances are enforced', async () => {
 
   const mine = await request(app).get(`/api/leaves/mine?year=${year}`).set(as(emp));
   assert.equal(mine.body.balances.casual.left, 7);
-  assert.equal((await apply(emp, { startDate: `${year}-05-04`, endDate: `${year}-05-22` })).status, 400);
+  assert.equal((await apply(emp, { startDate: day(35), endDate: day(53) })).status, 400);
 });
